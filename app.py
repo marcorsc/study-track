@@ -12,7 +12,7 @@ if "tarefas" not in st.session_state:
     st.session_state.tarefas = []
 
 st.title("📚 StudyTrack")
-st.subheader("Organiza o teu estudo e controla o teu progreso")
+st.subheader("Organiza o teu estudo")
 
 st.divider()
 
