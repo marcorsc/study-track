@@ -1,51 +1,148 @@
+
 import streamlit as st
-import random
+import pandas as pd
 
-st.title("SecretFriend — Sorteo do amigo invisible")
-
-st.write("Introduce os participantes para realizar o sorteo do amigo invisible.")
-
-# Número de participantes
-num_participantes = st.number_input(
-    "Número de participantes:",
-    min_value=2,
-    max_value=50,
-    value=3,
-    step=1
+# Configuración da páxina
+st.set_page_config(
+    page_title="StudyTrack",
 )
 
-# Introducir os nomes
-nomes = []
+# Gardar os datos na sesión
+if "tarefas" not in st.session_state:
+    st.session_state.tarefas = []
 
-st.subheader("Participantes")
+st.title("📚 StudyTrack")
+st.subheader("Organiza o teu estudo e controla o teu progreso")
 
-for i in range(num_participantes):
-    nome = st.text_input(
-        f"Nome do participante {i + 1}:",
-        key=f"nome_{i}"
+st.divider()
+
+# Engadir tarefas
+st.header("Engadir unha tarefa")
+
+with st.form("formulario_tarefa"):
+    materia = st.text_input("Nome da materia")
+    tarefa = st.text_input("Nome da tarefa")
+    tempo = st.number_input(
+        "Tempo estimado (minutos)",
+        min_value=1,
+        value=30
     )
-    nomes.append(nome.strip())
 
-# Botón para realizar o sorteo
-if st.button("Realizar sorteo"):
+    engadir = st.form_submit_button("Engadir tarefa")
 
-    # Comprobar nomes baleiros
-    if any(nome == "" for nome in nomes):
-        st.error("Todos os participantes deben introducir o seu nome.")
+    if engadir:
+        if materia.strip() and tarefa.strip():
+            st.session_state.tarefas.append({
+                "Materia": materia,
+                "Tarefa": tarefa,
+                "Tempo": tempo,
+                "Completada": False
+            })
+            st.success("Tarefa engadida correctamente!")
+        else:
+            st.warning("Debes introducir a materia e a tarefa.")
 
-    # Comprobar nomes repetidos
-    elif len(nomes) != len(set(nome.lower() for nome in nomes)):
-        st.error("Non pode haber nomes repetidos.")
+st.divider()
 
-    else:
-        # Desordenar os nomes aleatoriamente
-        random.shuffle(nomes)
+# Mostrar tarefas
+st.header("📝 As miñas tarefas")
 
-        # Realizar as asignacións
-        st.subheader("Resultado do sorteo")
+if st.session_state.tarefas:
 
-        for i in range(len(nomes)):
-            amigo = nomes[(i + 1) % len(nomes)]
-            st.write(f"**{nomes[i]}** regálalle a **{amigo}**")
+    for i, t in enumerate(st.session_state.tarefas):
+        col1, col2, col3 = st.columns([3, 2, 1])
 
-        st.success("Sorteo realizado correctamente!")
+        with col1:
+            st.write(f"**{t['Materia']}**")
+            st.write(t["Tarefa"])
+
+        with col2:
+            st.write(f"⏱️ {t['Tempo']} minutos")
+
+        with col3:
+            key = f"tarefa_{i}"
+
+            if key not in st.session_state:
+                st.session_state[key] = t["Completada"]
+    
+            completada = st.checkbox(
+                "Completada",
+                key=key
+            )
+
+            if completada and not t["Completada"]:
+                st.balloons()
+
+            st.session_state.tarefas[i]["Completada"] = completada
+
+    st.divider()
+
+    # Cálculos
+    total_tarefas = len(st.session_state.tarefas)
+
+    tarefas_completadas = sum(
+        1 for t in st.session_state.tarefas
+        if t["Completada"]
+    )
+
+    tempo_total = sum(
+        t["Tempo"] for t in st.session_state.tarefas
+    )
+
+    tempo_completado = sum(
+        t["Tempo"] for t in st.session_state.tarefas
+        if t["Completada"]
+    )
+
+    porcentaxe = (tarefas_completadas / total_tarefas) * 100
+
+    # Estatísticas
+    st.header("📊 O meu progreso")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Total de tarefas", total_tarefas)
+    col2.metric("Completadas", tarefas_completadas)
+    col3.metric("Progreso", f"{porcentaxe:.1f}%")
+
+    st.progress(porcentaxe / 100)
+
+    st.write(f"**Tempo total planificado:** {tempo_total} minutos")
+    st.write(f"**Tempo das tarefas completadas:** {tempo_completado} minutos")
+
+    # Gráfico por estado
+    st.subheader("Estado das tarefas")
+
+    datos_estado = pd.DataFrame({
+        "Estado": ["Completadas", "Pendentes"],
+        "Número": [
+            tarefas_completadas,
+            total_tarefas - tarefas_completadas
+        ]
+    })
+
+    st.bar_chart(
+        datos_estado,
+        x="Estado",
+        y="Número",
+        color="Estado"
+    )
+
+    # Eliminar tarefas
+    st.divider()
+    st.header("🗑️ Eliminar tarefas")
+
+    opcion = st.selectbox(
+        "Escolle unha tarefa para eliminar",
+        range(len(st.session_state.tarefas)),
+        format_func=lambda i: (
+            st.session_state.tarefas[i]["Tarefa"]
+        )
+    )
+
+    if st.button("Eliminar tarefa"):
+        st.session_state.tarefas.pop(opcion)
+        st.rerun()
+
+else:
+    st.info("Aínda non tes tarefas. Engade a primeira para comezar!")
